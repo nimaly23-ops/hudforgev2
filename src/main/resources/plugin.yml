@@ -1,0 +1,18 @@
+name: HudForge
+version: '${version}'
+main: id.hudforge.HudForgePlugin
+api-version: '1.20'
+description: Custom HUDs from a web editor, with auto-generated resource pack and PlaceholderAPI support.
+softdepend: [PlaceholderAPI]
+commands:
+  hudforge:
+    description: HudForge main command
+    aliases: [hud]
+    usage: /<command> <reload|info|toggle|pack|editor|token>
+permissions:
+  hudforge.admin:
+    description: Manage HudForge (reload, pack, editor, token)
+    default: op
+  hudforge.toggle:
+    description: Toggle your own HUD on/off
+    default: true

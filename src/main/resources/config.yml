@@ -1,0 +1,37 @@
+# HudForge configuration
+
+render:
+  # How often (ticks) HUDs are recomputed. 2-5 feels smooth, higher is cheaper.
+  interval-ticks: 4
+  # The actionbar fades after ~3s, so an unchanged HUD is re-sent at least this often (ticks).
+  resend-ticks: 40
+
+pack:
+  # IMPORTANT: set this to the resource-pack format of your server version.
+  # See https://minecraft.wiki/w/Pack_format  (34 = Minecraft 1.21/1.21.1)
+  pack-format: 34
+  # Newer versions use a min/max format range instead. Leave 0 to omit.
+  min-format: 0
+  max-format: 0
+  description: "HudForge HUD pack"
+  # Extra advance added to every glyph. Vanilla uses 1. Change only if elements drift sideways.
+  glyph-advance-extra: 1
+  # Send the generated pack to players when they join.
+  send-on-join: false
+  # URL players download the pack from. Empty = use rest.public-url + "/pack.zip".
+  url: ""
+  force: false
+  prompt: "<gray>HUD resource pack"
+
+rest:
+  enabled: true
+  # 127.0.0.1 = only reachable from the server machine (use an SSH tunnel or reverse proxy with HTTPS).
+  # 0.0.0.0 = reachable from outside. The token travels in clear text over plain HTTP!
+  bind: "127.0.0.1"
+  port: 8765
+  # Public base URL players/editor use, e.g. "https://hud.example.com" (no trailing slash).
+  public-url: ""
+  # Only needed if you host the web editor on another origin. "*" or a specific origin.
+  cors-origin: ""
+  # Generated automatically on first start. Regenerate with /hudforge token.
+  token: ""

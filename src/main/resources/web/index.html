@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HudForge Editor</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1b1e24; --panel2: #22262e; --line: #2d323c;
+    --text: #e6e8ec; --muted: #8a92a0; --accent: #4cc38a; --accent2: #3b82f6; --danger: #ef5b5b; --warn: #e5b341;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: #444b58; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06130d; font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .45; cursor: default; }
+  input, select, textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 7px; width: 100%; }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent2); }
+  header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 14px; margin: 0 8px 0 0; letter-spacing: .3px; }
+  header input { width: 150px; }
+  #status { margin-left: auto; color: var(--muted); }
+  #status.ok { color: var(--accent); } #status.err { color: var(--danger); }
+  main { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; min-height: 0; }
+  aside, section.props { background: var(--panel); overflow: auto; padding: 10px; min-height: 0; }
+  aside { border-right: 1px solid var(--line); }
+  section.props { border-left: 1px solid var(--line); }
+  section.stage { overflow: auto; padding: 12px; min-width: 0; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
+  h2:first-child { margin-top: 0; }
+  h2 .sp { flex: 1; }
+  .row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .row > label { width: 78px; color: var(--muted); flex: none; }
+  .list { display: flex; flex-direction: column; gap: 3px; }
+  .item { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; }
+  .item:hover { background: var(--panel2); }
+  .item.sel { background: var(--panel2); border-color: var(--accent2); }
+  .item .tag { font-size: 10px; color: var(--muted); margin-left: auto; text-transform: uppercase; }
+  .tex { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+  .tex .t { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px; text-align: center; cursor: pointer; position: relative; }
+  .tex .t:hover { border-color: var(--accent2); }
+  .tex .t canvas { width: 100%; height: 38px; object-fit: contain; image-rendering: pixelated; background: repeating-conic-gradient(#2a2d34 0 25%, #20232a 0 50%) 0 0/8px 8px; }
+  .tex .t span { display: block; font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tex .t .x { position: absolute; top: 1px; right: 3px; color: var(--danger); display: none; font-size: 12px; }
+  .tex .t:hover .x { display: block; }
+  .drop { border: 1px dashed var(--line); border-radius: 6px; padding: 8px; text-align: center; color: var(--muted); margin-bottom: 8px; }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  #wrap { display: inline-block; position: relative; border: 1px solid var(--line); border-radius: 6px; background: #000; line-height: 0; }
+  #cv { image-rendering: pixelated; display: block; cursor: crosshair; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; color: var(--muted); }
+  .bar select, .bar input { width: auto; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .warn { color: var(--warn); font-size: 12px; margin: 4px 0; }
+  .vars .row input:first-child { width: 55%; } .vars .row input:last-child { width: 45%; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tabs { display: flex; gap: 4px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 14px; max-width: 420px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } aside, section.props { max-height: 50vh; border: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>HudForge</h1>
+  <input id="api" placeholder="API URL" title="API base URL">
+  <input id="token" type="password" placeholder="Token" title="API token (from /hud editor)">
+  <button id="connect" class="primary">Connect</button>
+  <button id="save" disabled>Save HUD</button>
+  <button id="build" disabled title="Rebuild the pack and send it to online players">Build &amp; push pack</button>
+  <a id="packlink" style="color:var(--muted)" target="_blank" rel="noopener">pack.zip</a>
+  <span id="status">Not connected</span>
+</header>
+
+<main>
+  <aside>
+    <h2>HUDs <span class="sp"></span><button id="newHud">+ New</button></h2>
+    <div class="list" id="hudList"></div>
+
+    <h2>Elements <span class="sp"></span></h2>
+    <div class="row">
+      <button data-add="image">+ Image</button><button data-add="bar">+ Bar</button><button data-add="text">+ Text</button>
+    </div>
+    <div class="list" id="elList"></div>
+
+    <h2>Textures <span class="sp"></span></h2>
+    <div class="drop" id="drop">Drop PNG files here or <a href="#" id="pick" style="color:var(--accent2)">browse</a></div>
+    <input id="file" type="file" accept="image/png" multiple hidden>
+    <div class="tex" id="texList"></div>
+  </aside>
+
+  <section class="stage">
+    <div class="bar">
+      <label>Preview GUI scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
+      <label>Screen <select id="screen"><option value="427x240">427×240 (854×480 @2x)</option><option value="480x270">480×270 (1080p @4x)</option><option value="320x180">320×180</option></select></label>
+      <label><input type="checkbox" id="guides" checked style="width:auto"> vanilla guides</label>
+    </div>
+    <div id="wrap"><canvas id="cv"></canvas></div>
+    <div class="hint">Drag elements on the canvas, or select one and use the arrow keys (Shift = 5px). x = 0 is the screen centre, y = pixels above the actionbar baseline (negative = lower). The preview is an approximation: text uses a different font and ignores MiniMessage colours.</div>
+    <div id="warnings"></div>
+    <h2>Preview values <span class="sp"></span><button id="addVar">+</button></h2>
+    <div class="vars" id="vars"></div>
+  </section>
+
+  <section class="props" id="props"><div class="hint">Select an element to edit it.</div></section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <div id="dlgMsg" style="margin-bottom:8px"></div>
+    <input id="dlgInput" style="margin-bottom:10px">
+    <div class="row" style="justify-content:flex-end"><button value="cancel">Cancel</button><button value="ok" class="primary">OK</button></div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const k of kids) n.append(k);
+  return n;
+};
+
+// ---------------------------------------------------------------- state
+const S = {
+  api: '', token: '', connected: false,
+  huds: [], hud: null, hudId: null, dirty: false,
+  sel: null, textures: [], images: new Map(), // name -> {img, w, h}
+  vars: JSON.parse(localStorage.getItem('hf.vars') || 'null') || {
+    player_health: '14', player_max_health: '20', player_food_level: '12', player_level: '7', player_name: 'Steve'
+  },
+  tick: 0,
+};
+
+const status = (msg, cls = '') => { const s = $('#status'); s.textContent = msg; s.className = cls; };
+
+// ---------------------------------------------------------------- API
+async function api(method, path, body, raw) {
+  const opt = { method, headers: { Authorization: 'Bearer ' + S.token } };
+  if (body !== undefined) {
+    if (raw) { opt.body = body; opt.headers['Content-Type'] = 'image/png'; }
+    else { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+  }
+  const r = await fetch(S.api + '/api/' + path, opt);
+  if (!r.ok) {
+    let msg = r.status + ' ' + r.statusText;
+    try { const j = await r.json(); if (j.error) msg = j.error; } catch (e) { /* ignore */ }
+    throw new Error(msg);
+  }
+  return r;
+}
+const apiJson = async (m, p, b) => (await api(m, p, b)).json();
+
+async function connect() {
+  S.api = $('#api').value.trim().replace(/\/+$/, '');
+  S.token = $('#token').value.trim();
+  try {
+    const st = await apiJson('GET', 'status');
+    localStorage.setItem('hf.api', S.api); localStorage.setItem('hf.token', S.token);
+    S.connected = true;
+    $('#save').disabled = false; $('#build').disabled = false;
+    $('#packlink').href = S.api + '/pack.zip';
+    status('Connected (HudForge ' + st.plugin + (st.placeholderApi ? ', PlaceholderAPI' : ', built-in placeholders') + ')', 'ok');
+    showWarnings(st.packWarnings || []);
+    await Promise.all([loadHuds(), loadTextures()]);
+    if (S.huds.length && !S.hudId) await openHud(S.huds[0].id);
+  } catch (e) {
+    S.connected = false;
+    status('Connection failed: ' + e.message, 'err');
+  }
+}
+
+async function loadHuds() { S.huds = await apiJson('GET', 'huds'); renderHudList(); }
+
+async function loadTextures() {
+  S.textures = await apiJson('GET', 'textures');
+  S.images.clear();
+  await Promise.all(S.textures.map(loadImage));
+  renderTextures(); redraw();
+}
+
+async function loadImage(t) {
+  try {
+    const r = await api('GET', 'textures/' + encodeURI(t.name));
+    const url = URL.createObjectURL(await r.blob());
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    S.images.set(t.name, { img, w: img.naturalWidth, h: img.naturalHeight });
+  } catch (e) { /* missing texture is shown as a placeholder */ }
+}
+
+async function openHud(id) {
+  if (S.dirty && !confirm('Discard unsaved changes?')) return;
+  const h = await apiJson('GET', 'huds/' + encodeURIComponent(id));
+  S.hud = h; S.hudId = id; S.dirty = false; S.sel = h.elements.length ? 0 : null;
+  renderAll();
+}
+
+async function saveHud() {
+  if (!S.hud) return;
+  try {
+    const r = await apiJson('PUT', 'huds/' + encodeURIComponent(S.hudId), S.hud);
+    S.dirty = false;
+    status('Saved. Pack ' + r.packSha1.slice(0, 8) + ' (players need "Build & push pack" to see new images)', 'ok');
+    showWarnings(r.warnings || []);
+    await loadHuds();
+  } catch (e) { status('Save failed: ' + e.message, 'err'); }
+}
+
+async function buildPack() {
+  try {
+    if (S.dirty) await saveHud();
+    const r = await apiJson('POST', 'pack/build?push=true');
+    status('Pack ' + r.sha1.slice(0, 8) + ' built, sent to ' + r.pushedTo + ' player(s)', 'ok');
+    showWarnings(r.warnings || []);
+  } catch (e) { status('Build failed: ' + e.message, 'err'); }
+}
+
+function showWarnings(list) {
+  const w = $('#warnings'); w.replaceChildren();
+  list.forEach(x => w.append(el('div', { class: 'warn' }, '⚠ ' + x)));
+}
+
+// ---------------------------------------------------------------- dialogs
+function ask(msg, def = '') {
+  return new Promise(res => {
+    const d = $('#dlg'); $('#dlgMsg').textContent = msg; const i = $('#dlgInput'); i.value = def;
+    d.addEventListener('close', () => res(d.returnValue === 'ok' ? i.value.trim() : null), { once: true });
+    d.showModal(); i.focus(); i.select();
+  });
+}
+
+// ---------------------------------------------------------------- left panel
+function renderHudList() {
+  const l = $('#hudList'); l.replaceChildren();
+  S.huds.forEach(h => {
+    const row = el('div', { class: 'item' + (h.id === S.hudId ? ' sel' : ''), onclick: () => openHud(h.id) },
+      el('span', {}, h.id), el('span', { class: 'tag' }, h.elements + ' el'));
+    l.append(row);
+  });
+  if (S.hudId) {
+    l.append(el('div', { class: 'row', style: 'margin-top:6px' },
+      el('button', { onclick: toggleEnabled }, S.hud && S.hud.enabled ? 'Disable' : 'Enable'),
+      el('button', { class: 'danger', onclick: deleteHud }, 'Delete')));
+  }
+}
+
+function toggleEnabled() { S.hud.enabled = !S.hud.enabled; markDirty(); renderHudList(); }
+
+async function newHud() {
+  const id = await ask('New HUD id (a-z, 0-9, _ -):', 'my_hud');
+  if (!id) return;
+  if (!/^[a-z0-9_-]{1,32}$/.test(id)) return status('Invalid HUD id', 'err');
+  S.hud = { id, enabled: true, permission: '', elements: [] }; S.hudId = id; S.sel = null; S.dirty = true;
+  if (!S.huds.find(h => h.id === id)) S.huds.push({ id, enabled: true, elements: 0 });
+  renderAll();
+}
+
+async function deleteHud() {
+  if (!confirm('Delete HUD "' + S.hudId + '" permanently?')) return;
+  try { await api('DELETE', 'huds/' + encodeURIComponent(S.hudId)); } catch (e) { return status(e.message, 'err'); }
+  S.hud = null; S.hudId = null; S.dirty = false; S.sel = null;
+  await loadHuds(); renderAll();
+}
+
+function renderElList() {
+  const l = $('#elList'); l.replaceChildren();
+  if (!S.hud) return;
+  S.hud.elements.forEach((e, i) => l.append(
+    el('div', { class: 'item' + (i === S.sel ? ' sel' : ''), onclick: () => { S.sel = i; renderAll(); } },
+      el('span', {}, e.id), el('span', { class: 'tag' }, e.type))));
+}
+
+function renderTextures() {
+  const l = $('#texList'); l.replaceChildren();
+  S.textures.forEach(t => {
+    const c = el('canvas', { width: 64, height: 38 });
+    const im = S.images.get(t.name);
+    if (im) {
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      const k = Math.min(64 / im.w, 38 / im.h, 4);
+      const w = im.w * k, h = im.h * k; ctx.drawImage(im.img, (64 - w) / 2, (38 - h) / 2, w, h);
+    }
+    const tile = el('div', { class: 't', title: t.name + ' (' + t.width + '×' + t.height + ')', onclick: () => useTexture(t.name) },
+      c, el('span', {}, t.name.split('/').pop()),
+      el('span', { class: 'x', title: 'Delete', onclick: ev => { ev.stopPropagation(); deleteTexture(t.name); } }, '✕'));
+    l.append(tile);
+  });
+  if (!S.textures.length) l.append(el('div', { class: 'hint' }, 'No textures yet.'));
+}
+
+function useTexture(name) {
+  const e = curEl(); if (!e) return status('Select an element first, then click a texture to use it', 'err');
+  if (e.type === 'image') { if (e.frames) e.frames[e.frames.length - 1] = name; else e.texture = name; }
+  else if (e.type === 'bar') { if (!e.texture || e.texture === '') e.texture = name; else e.background = name; }
+  else return status('Text elements do not use textures', 'err');
+  markDirty(); renderAll();
+}
+
+async function uploadFiles(files) {
+  for (const f of files) {
+    if (!/\.png$/i.test(f.name)) { status('Only PNG files are supported', 'err'); continue; }
+    const dir = await ask('Save "' + f.name + '" as (folders allowed, e.g. icons/' + f.name + '):', f.name);
+    if (!dir) continue;
+    try { await api('PUT', 'textures/' + encodeURI(dir), await f.arrayBuffer(), true); status('Uploaded ' + dir, 'ok'); }
+    catch (e) { status('Upload failed: ' + e.message, 'err'); }
+  }
+  await loadTextures();
+}
+
+async function deleteTexture(name) {
+  if (!confirm('Delete texture ' + name + '?')) return;
+  try { await api('DELETE', 'textures/' + encodeURI(name)); await loadTextures(); } catch (e) { status(e.message, 'err'); }
+}
+
+// ---------------------------------------------------------------- element editing
+const curEl = () => (S.hud && S.sel != null) ? S.hud.elements[S.sel] : null;
+const markDirty = () => { S.dirty = true; status('Unsaved changes'); };
+
+function addElement(type) {
+  if (!S.hud) return status('Create or open a HUD first', 'err');
+  let n = 1; const used = new Set(S.hud.elements.map(e => e.id));
+  while (used.has(type + n)) n++;
+  const base = { id: type + n, type, x: 0, y: 0, layer: 0 };
+  const first = S.textures[0] ? S.textures[0].name : '';
+  if (type === 'image') Object.assign(base, { texture: first });
+  if (type === 'bar') Object.assign(base, { texture: first, background: '', steps: 20, value: '%player_health%', max: '%player_max_health%', direction: 'left_to_right' });
+  if (type === 'text') Object.assign(base, { text: '<white>Hello %player_name%', align: 'center' });
+  S.hud.elements.push(base); S.sel = S.hud.elements.length - 1; markDirty(); renderAll();
+}
+
+function renderProps() {
+  const p = $('#props'); p.replaceChildren();
+  if (S.hud) {
+    p.append(el('h2', {}, 'HUD'));
+    p.append(field('Permission', S.hud.permission || '', v => { S.hud.permission = v; markDirty(); }, 'empty = everyone'));
+  }
+  const e = curEl();
+  if (!e) { p.append(el('div', { class: 'hint' }, 'Select an element to edit it.')); return; }
+  p.append(el('h2', {}, 'Element'));
+  p.append(field('ID', e.id, v => { if (/^[a-z0-9_-]{1,32}$/.test(v)) { e.id = v; markDirty(); renderElList(); } }));
+  const g = el('div', { class: 'grid2' });
+  g.append(num('X', e.x, v => { e.x = v; markDirty(); redraw(); }));
+  g.append(num('Y', e.y, v => { e.y = v; markDirty(); redraw(); }));
+  g.append(num('Layer', e.layer || 0, v => { e.layer = v; markDirty(); redraw(); }));
+  p.append(g);
+  p.append(field('Condition', e.condition || '', v => { e.condition = v; markDirty(); redraw(); }, '%player_health% < 6'));
+
+  if (e.type === 'image') {
+    p.append(el('h2', {}, 'Image'));
+    const frames = e.frames || (e.texture ? [e.texture] : []);
+    p.append(areaField('Frames (one per line)', frames.join('\n'), v => {
+      const list = v.split('\n').map(s => s.trim()).filter(Boolean);
+      if (list.length <= 1) { delete e.frames; e.texture = list[0] || ''; } else { e.frames = list; delete e.texture; }
+      markDirty(); redraw();
+    }));
+    p.append(num('Frame ticks', e['frame-ticks'] || 5, v => { e['frame-ticks'] = Math.max(1, v); markDirty(); }));
+  } else if (e.type === 'bar') {
+    p.append(el('h2', {}, 'Bar'));
+    p.append(texSelect('Fill texture', e.texture, v => { e.texture = v; markDirty(); redraw(); }));
+    p.append(texSelect('Background', e.background || '', v => { e.background = v; markDirty(); redraw(); }, true));
+    p.append(field('Value', e.value, v => { e.value = v; markDirty(); redraw(); }, '%player_health%'));
+    p.append(field('Max', e.max, v => { e.max = v; markDirty(); redraw(); }, '%player_max_health% or 20'));
+    p.append(num('Steps', e.steps, v => { e.steps = Math.max(1, Math.min(200, v)); markDirty(); redraw(); }));
+    p.append(select('Direction', e.direction, ['left_to_right', 'right_to_left'], v => { e.direction = v; markDirty(); redraw(); }));
+    p.append(el('div', { class: 'hint' }, 'Each step is one glyph in the pack: more steps = smoother but a bigger pack.'));
+  } else {
+    p.append(el('h2', {}, 'Text'));
+    p.append(areaField('Text (MiniMessage + %placeholders%)', e.text, v => { e.text = v; markDirty(); redraw(); }));
+    p.append(select('Align', e.align, ['left', 'center', 'right'], v => { e.align = v; markDirty(); redraw(); }));
+    p.append(el('div', { class: 'hint' }, 'Text uses the vanilla font, so Y has no effect on it in-game.'));
+  }
+  p.append(el('div', { class: 'row', style: 'margin-top:12px' },
+    el('button', { onclick: () => moveEl(-1) }, '↑ Earlier'), el('button', { onclick: () => moveEl(1) }, '↓ Later'),
+    el('button', { onclick: dupEl }, 'Duplicate'), el('button', { class: 'danger', onclick: delEl }, 'Delete')));
+}
+
+function field(label, value, on, ph = '') {
+  const i = el('input', { value, placeholder: ph }); i.value = value; i.addEventListener('input', () => on(i.value));
+  return el('div', { class: 'row' }, el('label', {}, label), i);
+}
+function areaField(label, value, on) {
+  const t = el('textarea', { rows: 3 }); t.value = value; t.addEventListener('input', () => on(t.value));
+  return el('div', {}, el('div', { style: 'color:var(--muted);margin-bottom:3px' }, label), t);
+}
+function num(label, value, on) {
+  const i = el('input', { type: 'number', step: 1 }); i.value = value; i.addEventListener('input', () => on(parseInt(i.value, 10) || 0));
+  return el('div', { class: 'row' }, el('label', { style: 'width:55px' }, label), i);
+}
+function select(label, value, opts, on) {
+  const s = el('select'); opts.forEach(o => s.append(el('option', { value: o }, o))); s.value = value;
+  s.addEventListener('change', () => on(s.value));
+  return el('div', { class: 'row' }, el('label', {}, label), s);
+}
+function texSelect(label, value, on, optional) {
+  const s = el('select'); if (optional) s.append(el('option', { value: '' }, '(none)'));
+  const names = S.textures.map(t => t.name); if (value && !names.includes(value)) names.unshift(value);
+  names.forEach(n => s.append(el('option', { value: n }, n))); s.value = value;
+  s.addEventListener('change', () => on(s.value));
+  return el('div', { class: 'row' }, el('label', {}, label), s);
+}
+
+function moveEl(d) {
+  const a = S.hud.elements, i = S.sel, j = i + d; if (j < 0 || j >= a.length) return;
+  [a[i], a[j]] = [a[j], a[i]]; S.sel = j; markDirty(); renderAll();
+}
+function dupEl() {
+  const e = JSON.parse(JSON.stringify(curEl())); let n = 2; const used = new Set(S.hud.elements.map(x => x.id));
+  const base = e.id.replace(/\d+$/, ''); while (used.has(base + n)) n++; e.id = base + n; e.x += 4; e.y -= 4;
+  S.hud.elements.push(e); S.sel = S.hud.elements.length - 1; markDirty(); renderAll();
+}
+function delEl() { S.hud.elements.splice(S.sel, 1); S.sel = S.hud.elements.length ? 0 : null; markDirty(); renderAll(); }
+
+// ---------------------------------------------------------------- preview values
+function renderVars() {
+  const v = $('#vars'); v.replaceChildren();
+  Object.entries(S.vars).forEach(([k, val]) => {
+    const ki = el('input', { value: k }), vi = el('input', { value: val });
+    ki.value = k; vi.value = val;
+    const upd = () => { delete S.vars[k]; S.vars[ki.value.replace(/%/g, '')] = vi.value; saveVars(); };
+    vi.addEventListener('input', () => { S.vars[k] = vi.value; saveVars(); redraw(); });
+    ki.addEventListener('change', () => { upd(); renderVars(); redraw(); });
+    v.append(el('div', { class: 'row' }, ki, vi, el('button', { onclick: () => { delete S.vars[k]; saveVars(); renderVars(); redraw(); } }, '✕')));
+  });
+}
+const saveVars = () => localStorage.setItem('hf.vars', JSON.stringify(S.vars));
+const subst = s => String(s ?? '').replace(/%([A-Za-z0-9_:.\-]+)%/g, (m, k) => k in S.vars ? S.vars[k] : m);
+const numOf = s => { const m = String(subst(s)).replace(',', '.').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; };
+function testCond(c) {
+  c = subst(c).trim(); const m = c.match(/^(.+?)\s*(>=|<=|==|!=|>|<)\s*(.+)$/);
+  if (!m) return !(c === '' || c.toLowerCase() === 'false' || c === '0');
+  const l = m[1].trim(), r = m[3].trim(), ln = Number(l), rn = Number(r), numeric = l !== '' && r !== '' && !isNaN(ln) && !isNaN(rn);
+  switch (m[2]) {
+    case '>': return numeric && ln > rn; case '<': return numeric && ln < rn;
+    case '>=': return numeric && ln >= rn; case '<=': return numeric && ln <= rn;
+    case '==': return numeric ? ln === rn : l.toLowerCase() === r.toLowerCase();
+    default: return numeric ? ln !== rn : l.toLowerCase() !== r.toLowerCase();
+  }
+}
+
+// ---------------------------------------------------------------- canvas preview
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let drag = null;
+const dims = () => { const [w, h] = $('#screen').value.split('x').map(Number); return { w, h, k: +$('#scale').value }; };
+
+// Vanilla default font advance widths, same table the plugin uses.
+function textW(s) {
+  let w = 0; for (const c of s) {
+    if (' '.includes(c)) w += 4; else if ('!,.:;i|'.includes(c)) w += 2; else if ("'l`".includes(c)) w += 3;
+    else if ('"()*<>fk{}'.includes(c)) w += 5; else if ('I[]t'.includes(c)) w += 4; else if ('@~'.includes(c)) w += 7; else w += 6;
+  } return w;
+}
+const stripTags = s => s.replace(/<[^>]*>/g, '');
+
+// Returns drawing boxes for every visible element (also used for hit-testing).
+function layout() {
+  if (!S.hud) return [];
+  const { w, h } = dims(), cx = w / 2, base = h - 65, out = [];
+  const order = S.hud.elements.map((e, i) => ({ e, i })).sort((a, b) => (a.e.layer || 0) - (b.e.layer || 0));
+  for (const { e, i } of order) {
+    if (e.condition && !testCond(e.condition)) continue;
+    if (e.type === 'text') {
+      const t = stripTags(subst(e.text)); if (!t) continue; const tw = textW(t);
+      const left = e.align === 'center' ? e.x - Math.floor(tw / 2) : e.align === 'right' ? e.x - tw : e.x;
+      out.push({ i, e, kind: 'text', t, x: cx + left, y: base - 7, w: tw, h: 8 });
+    } else if (e.type === 'image') {
+      const frames = e.frames || [e.texture]; const name = frames[Math.floor(S.tick / (e['frame-ticks'] || 5)) % frames.length];
+      const im = S.images.get(name); const iw = im ? im.w : 16, ih = im ? im.h : 16;
+      out.push({ i, e, kind: 'image', im, x: cx + e.x, y: base - e.y - ih, w: iw, h: ih });
+    } else {
+      const fg = S.images.get(e.texture), bg = e.background ? S.images.get(e.background) : null;
+      const iw = Math.max(fg ? fg.w : 40, bg ? bg.w : 0), ih = Math.max(fg ? fg.h : 8, bg ? bg.h : 0);
+      const max = numOf(e.max), val = numOf(e.value), frac = max <= 0 ? 0 : Math.max(0, Math.min(1, val / max));
+      const step = Math.round(frac * (e.steps || 20));
+      out.push({ i, e, kind: 'bar', fg, bg, step, x: cx + e.x, y: base - e.y - ih, w: iw, h: ih });
+    }
+  }
+  return out;
+}
+
+function redraw() {
+  const { w, h, k } = dims();
+  cv.width = w * k; cv.height = h * k; cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
+  ctx.imageSmoothingEnabled = false; ctx.setTransform(k, 0, 0, k, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4a6a8f'); g.addColorStop(1, '#2d4a33');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  if ($('#guides').checked) {
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(w / 2 - 91, h - 22, 182, 22);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.strokeRect(w / 2 - 91 + .5, h - 22 + .5, 181, 21);
+    ctx.fillStyle = 'rgba(200,40,40,.55)'; for (let i = 0; i < 10; i++) ctx.fillRect(w / 2 - 91 + i * 8, h - 39, 8, 9);
+    ctx.fillStyle = 'rgba(190,120,30,.55)'; for (let i = 0; i < 10; i++) ctx.fillRect(w / 2 + 10 + i * 8, h - 39, 8, 9);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(w / 2, 0, .5, h);
+  }
+  ctx.font = '8px monospace'; ctx.textBaseline = 'top';
+  for (const b of layout()) {
+    if (b.kind === 'image') {
+      if (b.im) ctx.drawImage(b.im.img, b.x, b.y); else missing(b);
+    } else if (b.kind === 'bar') {
+      if (b.bg) ctx.drawImage(b.bg.img, b.x, b.y);
+      if (!b.fg) missing(b);
+      else {
+        const W = b.fg.w, H = b.fg.h, fw = Math.round(W * b.step / (b.e.steps || 20));
+        if (fw > 0) {
+          if (b.e.direction === 'right_to_left') ctx.drawImage(b.fg.img, W - fw, 0, fw, H, b.x + W - fw, b.y, fw, H);
+          else ctx.drawImage(b.fg.img, 0, 0, fw, H, b.x, b.y, fw, H);
+        }
+      }
+    } else {
+      ctx.fillStyle = '#3f3f3f'; ctx.fillText(b.t, b.x + 1, b.y + 1); ctx.fillStyle = '#fff'; ctx.fillText(b.t, b.x, b.y);
+    }
+    if (b.i === S.sel) { ctx.strokeStyle = '#4cc38a'; ctx.lineWidth = 1 / k; ctx.setLineDash([2, 2]); ctx.strokeRect(b.x - .5, b.y - .5, b.w + 1, b.h + 1); ctx.setLineDash([]); }
+  }
+}
+function missing(b) { ctx.fillStyle = 'rgba(255,0,255,.5)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
+
+function toGui(ev) { const r = cv.getBoundingClientRect(), { k } = dims(); return { x: (ev.clientX - r.left) / k, y: (ev.clientY - r.top) / k }; }
+cv.addEventListener('mousedown', ev => {
+  const p = toGui(ev); const hits = layout().filter(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+  if (!hits.length) return;
+  const b = hits[hits.length - 1]; S.sel = b.i; drag = { sx: p.x, sy: p.y, ox: b.e.x, oy: b.e.y, isText: b.kind === 'text' };
+  renderElList(); renderProps(); redraw();
+});
+window.addEventListener('mousemove', ev => {
+  if (!drag) return; const p = toGui(ev), e = curEl(); if (!e) return;
+  e.x = Math.round(drag.ox + p.x - drag.sx);
+  if (!drag.isText) e.y = Math.round(drag.oy - (p.y - drag.sy));
+  markDirty(); redraw();
+});
+window.addEventListener('mouseup', () => { if (drag) { drag = null; renderProps(); } });
+window.addEventListener('keydown', ev => {
+  const e = curEl(); if (!e || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
+  const d = ev.shiftKey ? 5 : 1; let ok = true;
+  if (ev.key === 'ArrowLeft') e.x -= d; else if (ev.key === 'ArrowRight') e.x += d;
+  else if (ev.key === 'ArrowUp') e.y += d; else if (ev.key === 'ArrowDown') e.y -= d; else ok = false;
+  if (ok) { ev.preventDefault(); markDirty(); renderProps(); redraw(); }
+});
+
+// ---------------------------------------------------------------- wiring
+function renderAll() { renderHudList(); renderElList(); renderProps(); renderTextures(); renderVars(); redraw(); }
+
+$('#connect').addEventListener('click', connect);
+$('#save').addEventListener('click', saveHud);
+$('#build').addEventListener('click', buildPack);
+$('#newHud').addEventListener('click', newHud);
+$('#addVar').addEventListener('click', async () => { const k = await ask('Placeholder name (without %):', 'player_'); if (k) { S.vars[k] = '0'; saveVars(); renderVars(); } });
+document.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => addElement(b.dataset.add)));
+['scale', 'screen', 'guides'].forEach(id => $('#' + id).addEventListener('change', redraw));
+$('#pick').addEventListener('click', ev => { ev.preventDefault(); $('#file').click(); });
+$('#file').addEventListener('change', ev => { uploadFiles([...ev.target.files]); ev.target.value = ''; });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(n => drop.addEventListener(n, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(n => drop.addEventListener(n, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', ev => uploadFiles([...ev.dataTransfer.files]));
+window.addEventListener('beforeunload', ev => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+
+setInterval(() => { S.tick++; if (S.hud && S.hud.elements.some(e => e.frames && e.frames.length > 1)) redraw(); }, 50);
+
+// token from "#token=..." (set by /hud editor), then forget it from the address bar
+const hash = new URLSearchParams(location.hash.slice(1));
+$('#api').value = localStorage.getItem('hf.api') || (location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:8765');
+$('#token').value = hash.get('token') || localStorage.getItem('hf.token') || '';
+if (hash.get('token')) history.replaceState(null, '', location.pathname);
+renderAll();
+if ($('#token').value) connect();
+})();
+</script>
+</body>
+</html>
